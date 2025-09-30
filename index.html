@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test LinkedIn Sign-In</title>
+</head>
+<body>
+  <h1>Test LinkedIn Sign-In</h1>
+  <button id="signInButton">Sign in with LinkedIn</button>
+  <pre id="output"></pre>
+
+  <script>
+    const clientId = '7846rblrkl0y1o'; // Use your actual LinkedIn client ID
+    const redirectUri = 'http://localhost:8000/test-linkedin-signin.html'; // Should match your LinkedIn app settings
+    const scope = 'profile email openid';
+    const backendUrl = 'http://localhost:8000/auth/linkedin-signin';
+
+    function initiateLinkedInSignIn() {
+      const state = Math.random().toString(36).substring(7); // Random state for security
+      const authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}&state=${state}`;
+      sessionStorage.setItem('linkedin_state', state);
+      window.location.href = authUrl;
+    }
+
+    async function handleCallback() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const code = urlParams.get('code');
+      const state = urlParams.get('state');
+      const storedState = sessionStorage.getItem('linkedin_state');
+
+      if (code && state === storedState) {
+        try {
+          const response = await fetch(backendUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code, redirectUri }),
+          });
+          const data = await response.json();
+          document.getElementById('output').textContent = JSON.stringify(data, null, 2);
+
+          // Clear URL params and state
+          sessionStorage.removeItem('linkedin_state');
+          window.history.replaceState({}, document.title, '/test-linkedin-signin.html');
+        } catch (error) {
+          document.getElementById('output').textContent = `Error: ${error.message}`;
+        }
+      } else if (state && state !== storedState) {
+        document.getElementById('output').textContent = 'Error: State mismatch';
+      }
+    }
+
+    document.getElementById('signInButton').addEventListener('click', initiateLinkedInSignIn);
+    window.addEventListener('load', handleCallback);
+  </script>
+</body>
+</html>
